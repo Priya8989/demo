@@ -1,10 +1,19 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Mail, Lock, UserPlus } from 'lucide-react-native';
-import { useAuth } from '../contexts/AuthContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { RelativePathString } from 'expo-router';
 
 export default function Signup() {
@@ -13,7 +22,6 @@ export default function Signup() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { signUp } = useAuth();
 
   const handleSignup = async () => {
     setError('');
@@ -32,16 +40,35 @@ export default function Signup() {
       return;
     }
 
-    setLoading(true);
-    const result = await signUp(email, password);
-    setLoading(false);
+    try {
+      setLoading(true);
 
-    if (result.error) {
-      setError(result.error);
-    } else {
-      router.replace('/home' as RelativePathString);
+      // ✅ Check if user already exists
+      const storedUsers = await AsyncStorage.getItem('users');
+      const users = storedUsers ? JSON.parse(storedUsers) : [];
+
+      const userExists = users.some((u: any) => u.email === email);
+      if (userExists) {
+        setError('User already exists');
+        setLoading(false);
+        return;
+      }
+
+      // ✅ Save user locally
+      const newUser = { email, password };
+      users.push(newUser);
+      await AsyncStorage.setItem('users', JSON.stringify(users));
+
+      setLoading(false);
+
+      // ✅ Redirect to Login page
+      router.replace('/login' as RelativePathString);
+    } catch (err) {
+      setLoading(false);
+      setError('Something went wrong. Please try again.');
+      console.error(err);
     }
-  }; // <-- FIXED: closing brace and semicolon
+  };
 
   return (
     <View style={styles.container}>
@@ -58,7 +85,10 @@ export default function Signup() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.header}>
+          <Animated.View
+            entering={FadeInDown.delay(200).springify()}
+            style={styles.header}
+          >
             <View style={styles.logoContainer}>
               <LinearGradient
                 colors={['#8b5cf6', '#ec4899']}
@@ -68,10 +98,15 @@ export default function Signup() {
               </LinearGradient>
             </View>
             <Text style={styles.title}>Create Account</Text>
-            <Text style={styles.subtitle}>Join us to discover amazing events</Text>
+            <Text style={styles.subtitle}>
+              Join us to discover amazing events
+            </Text>
           </Animated.View>
 
-          <Animated.View entering={FadeInDown.delay(400).springify()} style={styles.form}>
+          <Animated.View
+            entering={FadeInDown.delay(400).springify()}
+            style={styles.form}
+          >
             {error ? (
               <View style={styles.errorContainer}>
                 <Text style={styles.errorText}>{error}</Text>
@@ -147,7 +182,11 @@ export default function Signup() {
 
             <View style={styles.footer}>
               <Text style={styles.footerText}>Already have an account? </Text>
-              <Pressable onPress={() => router.push('/login' as RelativePathString)}>
+              <Pressable
+                onPress={() =>
+                  router.push('/login' as RelativePathString)
+                }
+              >
                 <Text style={styles.linkText}>Sign In</Text>
               </Pressable>
             </View>
@@ -158,12 +197,16 @@ export default function Signup() {
   );
 }
 
-// Styles remain the same as your previous code
 const styles = StyleSheet.create({
   container: { flex: 1 },
   gradient: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   keyboardView: { flex: 1 },
-  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 40 },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 40,
+  },
   header: { alignItems: 'center', marginBottom: 48 },
   logoContainer: { marginBottom: 24 },
   logoGradient: {
